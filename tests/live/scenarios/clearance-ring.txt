@@ -1,0 +1,39 @@
+# Salvage Beam Turret clearance (hub #750, runbook E15 (q) and (d)): a ring of hollow passages around the turret
+# closes the lanes it fills and switches the turret off once 4 lanes are closed. Grid cells: the turret's base is
+# y=0, the lanes run at y=1..3, the sky is y=4..8; -z is the turret's front, +x its right.
+# Lanes, in the order the Control Panel names them: front (0,-1), front-right (1,-1), right (1,0), back-right (1,1),
+# back (0,1), back-left (-1,1), left (-1,0), front-left (-1,-1), each as (x,z).
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"0 of 125 cells blocked"
+
+# One passage in a corner cell closes that diagonal lane only.
+place t Passage/@1,1,-1
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"7 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: front-right"
+expect t/GVK_LargeSalvageBeamTurret detail!~"Blocked: front-right,"
+
+# A second in the opposite corner: 6 open.
+place t Passage/@-1,1,1
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"6 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: front-right, back-left"
+
+# A third, on the front face: 3 lanes closed, 5 open, still on. The passage touches the front-left diagonal
+# on one side only, so front-left stays open.
+place t Passage/@0,1,-1
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"5 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: front, front-right, back-left"
+
+# A fourth, on the back face: 4 closed, the turret goes off and names its reason.
+place t Passage/@0,1,1
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"only 4 of 8 open" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: front, front-right, back, back-left"
+expect t/GVK_LargeSalvageBeamTurret detail~"0 of 125 cells blocked"
+
+# The rest of the ring: all 8 lanes closed, 0 open.
+place t Passage/@1,1,0
+place t Passage/@-1,1,0
+place t Passage/@-1,1,-1
+place t Passage/@1,1,1
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"only 0 of 8 open" within=3

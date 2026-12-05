@@ -1,0 +1,45 @@
+# Salvage Beam Turret clearance (hub #750, runbook E15 (d) and (e)): 3-tall columns on the turret's faces and
+# walls beside it. Grid cells: the turret's base is y=0, the lanes run at y=1..3; -z is the turret's front,
+# +x its right. Every part builds its own turret and removes nothing (see clearance-edges).
+
+# 2 face columns pass: front and right close front, front-right and right, so 5 lanes stay open.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+place t Passage/@0,1,-1
+place t Passage/@0,2,-1
+place t Passage/@0,3,-1
+place t Passage/@1,1,0
+place t Passage/@1,2,0
+place t Passage/@1,3,0
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"5 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: front, front-right, right"
+
+# A column on a third face fails: back, back-right close too, 3 open.
+place t Passage/@0,1,1
+place t Passage/@0,2,1
+place t Passage/@0,3,1
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"only 3 of 8 open" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: front, front-right, right, back-right, back"
+
+# Columns on all 4 faces leave 0 open.
+place t Passage/@-1,1,0
+place t Passage/@-1,2,0
+place t Passage/@-1,3,0
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"only 0 of 8 open" within=3
+
+# A wall along one side, 3 cells wide, passes with 3 lanes closed. One row at mid height is enough.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+place t Passage/@1,2,-1
+place t Passage/@1,2,0
+place t Passage/@1,2,1
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"5 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: front-right, right, back-right"
+
+# A wall on a second side fails.
+place t Passage/@-1,2,-1
+place t Passage/@-1,2,0
+place t Passage/@-1,2,1
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"only 2 of 8 open" within=3
