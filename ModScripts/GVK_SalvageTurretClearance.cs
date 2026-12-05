@@ -24,15 +24,15 @@ namespace GVK_ToolCore_Tools
     /// Prevents players from sinking long-range beam turrets into armored chimneys, silos,
     /// or underground bunkers by requiring open sight lines around the turret and open sky above it.
     /// Features:
-    /// - 8 sight lanes (front, back, sides, diagonals) out to the edge of a 5x5 area, each a physics ray
+    /// - 8 sight lanes (front, back, sides, diagonals) out to the edge of a 5x5 area, checked cell by cell
     ///   at every layer of the turret above its base. At least 5 lanes must be open.
     /// - A 5x5x5 sky above that, checked cell by cell, with no cells blocked.
+    /// - Any part of a counted block in a cell closes it, whatever its collision (a passage, a door, a railing).
     /// - The base layer (the turret's bottom cell) is not checked. Offsets are measured from the bottom cell.
-    /// - Blocks count on the turret's grid, its rotor/hinge/piston subgrids, and any other grid owned by nobody,
-    ///   an NPC, the turret's owner or the owner's faction. Other factions' grids, terrain and people do not.
+    /// - Blocks count on the turret's grid, its rotor/hinge/piston subgrids, and any other grid of the turret's
+    ///   owner or the owner's faction. Other factions', NPC and nobody's grids, terrain and people do not.
     /// - Re-checks when a block is added to or removed from the turret's grid, when the turret changes grid
     ///   (merge), when a nearby counted grid moves or changes, when the owner changes, and every ~60 s as a safety net.
-    /// - Doors in the lanes count as closed: opening or shutting one raises no event.
     /// - Skips projected ghost blocks and NPC-owned turrets.
     /// - Auto-re-enables once clear; the flag survives a save and reload.
     /// - Holographic wireframe toggle in the Control Panel.
@@ -59,17 +59,14 @@ namespace GVK_ToolCore_Tools
         private static Vector3I[] ClearanceOffsets;        // the sky cells
         private static int _skyCells;                      // 5x5x5 = 125
 
-        // Sight lanes, clockwise from the front as (x, z) steps. Each casts one ray per layer (two for a
-        // diagonal, see CastLane) from inside the turret's own cell to just inside the 5x5 edge.
+        // Sight lanes, clockwise from the front as (x, z) steps. A lane's cells at each layer are the 2 steps
+        // out from the turret, (dx, dz) and (2dx, 2dz); a diagonal also looks at the cells either side of
+        // its line (see CheckLane).
         internal const int LaneCount = 8;
         private const int MinOpenLanes = 5;
         internal static readonly int[] LaneX = { 0, 1, 1, 1, 0, -1, -1, -1 };
         internal static readonly int[] LaneZ = { -1, -1, 0, 1, 1, 1, 0, -1 };
         private static readonly string[] LaneNames = { "front", "front-right", "right", "back-right", "back", "back-left", "left", "front-left" };
-        private const double RayStart = 0.3;               // cells from the turret's axis: inside its own cell
-        internal const double RayEnd = HalfWidth + 0.45;   // short of the 5x5 edge, so blocks outside it never count
-        private const double DiagonalShift = 0.08;         // see CastLane
-        private const int RaycastLayer = 24;               // MyPhysics.CollisionLayers.ObjectDetectionCollisionLayer
         internal static int LaneHeights;                   // the turret's layers above its base: 3
 
         // Mod storage key for the auto-re-enable flag. Registered in Data/GVK_EntityComponents.sbc,
@@ -81,7 +78,6 @@ namespace GVK_ToolCore_Tools
         private static readonly List<MyEntity> _nearEntities = new List<MyEntity>();
         private static readonly List<IMyCubeGrid> _countedGrids = new List<IMyCubeGrid>();   // see CollectCountedGrids
         private static readonly List<IMySlimBlock> _subgridBlocks = new List<IMySlimBlock>();
-        private static readonly List<IHitInfo> _hits = new List<IHitInfo>();
 
         // Who built each unowned grid seen near a turret (see GridBuilder), by grid entity id.
         private const int MaxCachedBuilders = 256;
@@ -89,9 +85,7 @@ namespace GVK_ToolCore_Tools
         private static readonly Func<IMySlimBlock, bool> _sampleBuilder = SampleBuilder;
         private static long _sampledBuilder;
         private static bool _builderSampled;
-        private static bool[] _occupied;                   // Sky occupancy, indexed by CellIndex(offset)
-        private static bool[] _doorCells;                  // Doors in the lane layers, indexed by DoorIndex(x, layer, z)
-        private static bool _anyDoor;
+        private static bool[] _occupied;                   // Lane layers and sky, indexed by CellIndex(x, y, z)
 
         // Watch tolerances: Havok jitters subgrids a little even when nothing moves them.
         private const double WatchMoveSq = 0.1 * 0.1;      // metres
@@ -105,7 +99,6 @@ namespace GVK_ToolCore_Tools
         private static int _timedChecks;
         private static long _timedTicks;
         private static long _timedMaxTicks;
-        private static int _timedRays;
 
         private IMyFunctionalBlock _sorter;
         private IMyTerminalBlock _terminalBlock;
@@ -126,8 +119,8 @@ namespace GVK_ToolCore_Tools
         private const int HeartbeatInterval = 36; // 36 x Update100 (~100 ticks each) = 3600 ticks = 60 s
         private int _heartbeatCounter;
 
-        // Checks still owed, run one per Update100. A block event owes 2: a new or removed block's
-        // collision can lag behind the event, so the second check confirms the first.
+        // Checks still owed, run one per Update100. A block event owes 2: a split or merge can still be
+        // settling at the first, so the second confirms it.
         private int _pendingChecks;
 
         // What the last check saw, for the watch: owner, and the counted grids reaching into the area.
@@ -159,7 +152,7 @@ namespace GVK_ToolCore_Tools
 
         private int _openLanes = LaneCount;
         private int _blockedLaneMask;                      // one bit per lane
-        private bool[] _rayBlocked;                        // per layer of each lane: lane * LaneHeights + layer
+        private bool[] _laneBlocked;                       // per layer of each lane: lane * LaneHeights + layer
         private int _skyBlocked;
         private bool _npcExempt;
 
@@ -206,11 +199,11 @@ namespace GVK_ToolCore_Tools
         internal static int SkyTop { get { return _skyTop; } }
 
         /// <summary>
-        /// Whether the ray of a lane at one layer above the base (0 = the lowest) was blocked in the last check.
+        /// Whether a lane at one layer above the base (0 = the lowest) was blocked in the last check.
         /// </summary>
-        internal bool RayBlockedAt(int lane, int layer)
+        internal bool LaneBlockedAt(int lane, int layer)
         {
-            return _rayBlocked != null && _rayBlocked[lane * LaneHeights + layer];
+            return _laneBlocked != null && _laneBlocked[lane * LaneHeights + layer];
         }
 
         /// <summary>
@@ -235,8 +228,7 @@ namespace GVK_ToolCore_Tools
                         list.Add(new Vector3I(x, y, z));
 
             ClearanceOffsets = list.ToArray();
-            _occupied = new bool[Width * SkyLayers * Width];
-            _doorCells = new bool[Width * LaneHeights * Width];
+            _occupied = new bool[Width * (_skyTop - WorkspaceBottom + 1) * Width];
             _skyCells = list.Count;
         }
 
@@ -273,7 +265,7 @@ namespace GVK_ToolCore_Tools
             int height = def != null ? def.Size.Y : 3;
             _centreY = def != null ? def.Center.Y : 1;
             BuildLayout(height);
-            _rayBlocked = new bool[LaneCount * LaneHeights];
+            _laneBlocked = new bool[LaneCount * LaneHeights];
             BindGrid(_sorter.CubeGrid);
 
             CreateTerminalControls();
@@ -592,8 +584,8 @@ namespace GVK_ToolCore_Tools
         }
 
         /// <summary>
-        /// Casts the sight lanes and checks the sky cells against the turret's grid and the other counted
-        /// grids near it, then applies the lane and sky limits.
+        /// Marks the lane and sky cells the turret's grid and the other counted grids near it fill, then
+        /// applies the lane and sky limits.
         /// </summary>
         private void CheckClearance()
         {
@@ -609,7 +601,7 @@ namespace GVK_ToolCore_Tools
                 _timer.Restart();
 
             // A dedicated server needs only the verdict: the Control Panel text and the wireframe are worked
-            // out by each client itself. So it stops casting once the result is settled; the result is the same.
+            // out by each client itself. So it stops checking lanes once the result is settled; the result is the same.
             bool detail = !MyAPIGateway.Utilities.IsDedicated;
 
             _openLanes = LaneCount;
@@ -617,7 +609,7 @@ namespace GVK_ToolCore_Tools
             _skyBlocked = 0;
             _lanesObstructed = false;
             _skyObstructed = false;
-            Array.Clear(_rayBlocked, 0, _rayBlocked.Length);
+            Array.Clear(_laneBlocked, 0, _laneBlocked.Length);
 
             // NPC turrets (owner has no Steam ID) skip the rule. "Nobody" ownership does not.
             long ownerId = _sorter.OwnerId;
@@ -627,8 +619,6 @@ namespace GVK_ToolCore_Tools
             if (!_npcExempt)
             {
                 Array.Clear(_occupied, 0, _occupied.Length);
-                Array.Clear(_doorCells, 0, _doorCells.Length);
-                _anyDoor = false;
                 ComputeWorldAxes(grid);
 
                 CollectCountedGrids(grid);
@@ -656,7 +646,7 @@ namespace GVK_ToolCore_Tools
                         if (!detail && (open >= MinOpenLanes || blocked > LaneCount - MinOpenLanes))
                             break;
 
-                        if (CastLane(lane, detail))
+                        if (CheckLane(lane, detail))
                         {
                             open++;
                         }
@@ -671,7 +661,6 @@ namespace GVK_ToolCore_Tools
                     _lanesObstructed = blocked > LaneCount - MinOpenLanes;
                 }
 
-                _hits.Clear();
                 _subgridBlocks.Clear();
                 _countedGrids.Clear();
             }
@@ -762,8 +751,8 @@ namespace GVK_ToolCore_Tools
         }
 
         /// <summary>
-        /// When TimingLog is on: every TimingLogEvery checks, writes their average and worst time and
-        /// the average rays per check to the game log, then starts over.
+        /// When TimingLog is on: every TimingLogEvery checks, writes their average and worst time to the
+        /// game log, then starts over.
         /// </summary>
         private static void LogTiming()
         {
@@ -778,19 +767,21 @@ namespace GVK_ToolCore_Tools
 
             double usPerTick = 1000000.0 / System.Diagnostics.Stopwatch.Frequency;
             MyLog.Default.WriteLineAndConsole(string.Format(
-                "[GVK_SalvageTurretClearance] Timing: {0} checks, average {1:0} us, worst {2:0} us, {3:0.0} rays per check ({4})",
-                _timedChecks, _timedTicks * usPerTick / _timedChecks, _timedMaxTicks * usPerTick, (double)_timedRays / _timedChecks,
+                "[GVK_SalvageTurretClearance] Timing: {0} checks, average {1:0} us, worst {2:0} us ({3})",
+                _timedChecks, _timedTicks * usPerTick / _timedChecks, _timedMaxTicks * usPerTick,
                 MyAPIGateway.Utilities.IsDedicated ? "dedicated server" : "client or local game"));
 
             _timedChecks = 0;
             _timedTicks = 0;
             _timedMaxTicks = 0;
-            _timedRays = 0;
         }
 
+        /// <summary>
+        /// Index into _occupied of offset (x, y, z), y from the lowest lane layer to the top of the sky.
+        /// </summary>
         private static int CellIndex(int x, int y, int z)
         {
-            return (((y - _skyBottom) * Width) + (x + HalfWidth)) * Width + (z + HalfWidth);
+            return (((y - WorkspaceBottom) * Width) + (x + HalfWidth)) * Width + (z + HalfWidth);
         }
 
         private static int CellIndex(Vector3I offset)
@@ -798,14 +789,9 @@ namespace GVK_ToolCore_Tools
             return CellIndex(offset.X, offset.Y, offset.Z);
         }
 
-        private static int DoorIndex(int x, int layer, int z)
+        private static bool Occupied(int x, int y, int z)
         {
-            return ((layer * Width) + (x + HalfWidth)) * Width + (z + HalfWidth);
-        }
-
-        private static bool DoorAt(int x, int layer, int z)
-        {
-            return _anyDoor && _doorCells[DoorIndex(x, layer, z)];
+            return _occupied[CellIndex(x, y, z)];
         }
 
         /// <summary>
@@ -855,41 +841,27 @@ namespace GVK_ToolCore_Tools
             return new BoundingBoxD(min, max);
         }
 
+        /// <summary>
+        /// Marks the lane-layer and sky cells the turret's own grid fills, the turret itself aside.
+        /// </summary>
         private void MarkOwnGrid(IMyCubeGrid grid)
         {
-            for (int i = 0; i < ClearanceOffsets.Length; i++)
-            {
-                var offset = ClearanceOffsets[i];
-                var slim = grid.GetCubeBlock(GridCell(offset.X, offset.Y, offset.Z));
-                if (slim != null && slim.FatBlock != _sorter)
-                {
-                    _occupied[CellIndex(offset)] = true;
-                }
-            }
-
-            // Doors in the lane layers, which CastLane counts as closed.
-            for (int h = 0; h < LaneHeights; h++)
+            for (int y = WorkspaceBottom; y <= _skyTop; y++)
             {
                 for (int x = -HalfWidth; x <= HalfWidth; x++)
                 {
                     for (int z = -HalfWidth; z <= HalfWidth; z++)
                     {
-                        if (x == 0 && z == 0)
-                            continue;
-
-                        var slim = grid.GetCubeBlock(GridCell(x, WorkspaceBottom + h, z));
-                        if (slim != null && slim.FatBlock is IMyDoor)
-                        {
-                            _doorCells[DoorIndex(x, h, z)] = true;
-                            _anyDoor = true;
-                        }
+                        var slim = grid.GetCubeBlock(GridCell(x, y, z));
+                        if (slim != null && slim.FatBlock != _sorter)
+                            _occupied[CellIndex(x, y, z)] = true;
                     }
                 }
             }
         }
 
         /// <summary>
-        /// Marks the sky cells, and the lane cells holding a door, that a counted grid's blocks fill. Any part
+        /// Marks the lane-layer and sky cells a counted grid's blocks fill. Any part
         /// of the grid in a cell counts, small grid included. It reads whichever is fewer: the grid's own
         /// cells inside the area, or all its blocks. So a big base beside the turret costs a few hundred
         /// lookups, and a small subgrid only its own blocks.
@@ -934,7 +906,7 @@ namespace GVK_ToolCore_Tools
                             var cell = new Vector3I(x, y, z);
                             var slim = other.GetCubeBlock(cell);
                             if (slim != null)
-                                MarkWorldPoint(other.GridIntegerToWorld(cell), slim.FatBlock is IMyDoor);
+                                MarkWorldPoint(other.GridIntegerToWorld(cell));
                         }
                     }
                 }
@@ -950,49 +922,39 @@ namespace GVK_ToolCore_Tools
                 var slim = _subgridBlocks[b];
                 var bmin = slim.Min;
                 var bmax = slim.Max;
-                bool door = slim.FatBlock is IMyDoor;
 
                 for (int x = bmin.X; x <= bmax.X; x++)
                     for (int y = bmin.Y; y <= bmax.Y; y++)
                         for (int z = bmin.Z; z <= bmax.Z; z++)
-                            MarkWorldPoint(other.GridIntegerToWorld(new Vector3I(x, y, z)), door);
+                            MarkWorldPoint(other.GridIntegerToWorld(new Vector3I(x, y, z)));
             }
 
             _subgridBlocks.Clear();
         }
 
-        private void MarkWorldPoint(Vector3D world, bool door)
+        private void MarkWorldPoint(Vector3D world)
         {
             var d = world - _wOrigin;
             int x = (int)Math.Floor(Vector3D.Dot(d, _wRight) / _cellSizeSq + 0.5);
             int y = (int)Math.Floor(Vector3D.Dot(d, _wUp) / _cellSizeSq + 0.5);
             int z = (int)Math.Floor(Vector3D.Dot(d, _wBack) / _cellSizeSq + 0.5);
 
-            if (x < -HalfWidth || x > HalfWidth || z < -HalfWidth || z > HalfWidth)
+            if (x < -HalfWidth || x > HalfWidth || z < -HalfWidth || z > HalfWidth || y < WorkspaceBottom || y > _skyTop)
                 return;
 
-            if (y >= _skyBottom && y <= _skyTop)
-            {
-                _occupied[CellIndex(x, y, z)] = true;
-            }
-            else if (door && y >= WorkspaceBottom && y < _skyBottom && (x != 0 || z != 0))
-            {
-                _doorCells[DoorIndex(x, y - WorkspaceBottom, z)] = true;
-                _anyDoor = true;
-            }
+            _occupied[CellIndex(x, y, z)] = true;
         }
 
         /// <summary>
-        /// Casts a lane's rays, one per layer, into _rayBlocked. Returns true if all are clear. Without
-        /// detail (dedicated server) it stops at the first blocked layer.
-        /// A diagonal passes exactly through the corner where its two side cells meet, where a ray could
-        /// graze either block or neither. So it casts two rays shifted a little to either side of the line,
-        /// and a layer is blocked only if both are: by a block on the line, or by two blocks meeting corner
-        /// to corner across it. A block on one side only leaves the diagonal open.
-        /// A door in a cell a ray crosses blocks it, open or shut: a door raises no event when it moves,
-        /// so an open door would otherwise hide a shut one until the next check.
+        /// Reads a lane's cells, layer by layer, into _laneBlocked. Returns true if all layers are clear.
+        /// Without detail (dedicated server) it stops at the first blocked layer.
+        /// A layer is blocked by any counted block in the lane's cells, (dx, dz) or (2dx, 2dz), whatever
+        /// its collision: a passage, window frame or catwalk closes a lane even though a line could pass
+        /// through it. A diagonal passes through the corners where its side cells meet, so it is also
+        /// blocked by blocks on both sides of its line, at (dx, 0) or (2dx, dz) and at (0, dz) or (dx, 2dz):
+        /// two blocks meeting corner to corner across it. A block on one side only leaves it open.
         /// </summary>
-        private bool CastLane(int lane, bool detail)
+        private bool CheckLane(int lane, bool detail)
         {
             int dx = LaneX[lane];
             int dz = LaneZ[lane];
@@ -1000,24 +962,16 @@ namespace GVK_ToolCore_Tools
 
             for (int h = 0; h < LaneHeights; h++)
             {
-                double y = WorkspaceBottom + h;
-                bool blocked;
+                int y = WorkspaceBottom + h;
+                bool blocked = Occupied(dx, y, dz) || Occupied(2 * dx, y, 2 * dz);
 
-                if (dx != 0 && dz != 0)
+                if (!blocked && dx != 0 && dz != 0)
                 {
-                    // Ray A runs on the X side of the diagonal, ray B on the Z side; each crosses 4 cells.
-                    blocked = (DoorAt(dx, h, 0) || DoorAt(dx, h, dz) || DoorAt(2 * dx, h, dz) || DoorAt(2 * dx, h, 2 * dz)
-                            || RayBlocked(dx * (RayStart + DiagonalShift), y, dz * RayStart, dx * RayEnd, dz * (RayEnd - DiagonalShift)))
-                        && (DoorAt(0, h, dz) || DoorAt(dx, h, dz) || DoorAt(dx, h, 2 * dz) || DoorAt(2 * dx, h, 2 * dz)
-                            || RayBlocked(dx * RayStart, y, dz * (RayStart + DiagonalShift), dx * (RayEnd - DiagonalShift), dz * RayEnd));
-                }
-                else
-                {
-                    blocked = DoorAt(dx, h, dz) || DoorAt(2 * dx, h, 2 * dz)
-                        || RayBlocked(dx * RayStart, y, dz * RayStart, dx * RayEnd, dz * RayEnd);
+                    blocked = (Occupied(dx, y, 0) || Occupied(2 * dx, y, dz))
+                        && (Occupied(0, y, dz) || Occupied(dx, y, 2 * dz));
                 }
 
-                _rayBlocked[lane * LaneHeights + h] = blocked;
+                _laneBlocked[lane * LaneHeights + h] = blocked;
                 if (blocked)
                 {
                     open = false;
@@ -1027,46 +981,6 @@ namespace GVK_ToolCore_Tools
             }
 
             return open;
-        }
-
-        /// <summary>
-        /// Casts one physics ray between two points given in cells in the turret's frame, at layer y.
-        /// Blocked by any block of the turret's grid or a counted grid (_countedGrids), except the turret
-        /// itself and its moving parts. Terrain, characters, loose items and grids that don't count are ignored.
-        /// </summary>
-        private bool RayBlocked(double x0, double y, double z0, double x1, double z1)
-        {
-            Vector3D from = _wOrigin + _wRight * x0 + _wUp * y + _wBack * z0;
-            Vector3D to = _wOrigin + _wRight * x1 + _wUp * y + _wBack * z1;
-            MyAPIGateway.Physics.CastRay(from, to, _hits, RaycastLayer);
-            if (TimingLog)
-                _timedRays++;
-
-            for (int i = 0; i < _hits.Count; i++)
-            {
-                var hit = _hits[i];
-                IMyCubeGrid hitGrid = null;
-
-                // Subparts lead up to their block, blocks to their grid. Stop at the turret's own parts.
-                for (var e = hit.HitEntity; e != null && e != _sorter; e = e.Parent)
-                {
-                    hitGrid = e as IMyCubeGrid;
-                    if (hitGrid != null)
-                        break;
-                }
-
-                if (hitGrid == null || (hitGrid != _trackedGrid && !_countedGrids.Contains(hitGrid)))
-                    continue;
-
-                // A hit inside the turret's own cell is the turret: no other block can be there.
-                var d = hit.Position - _wOrigin;
-                if (Math.Abs(Vector3D.Dot(d, _wRight)) < 0.5 * _cellSizeSq && Math.Abs(Vector3D.Dot(d, _wBack)) < 0.5 * _cellSizeSq)
-                    continue;
-
-                return true;
-            }
-
-            return false;
         }
 
         /// <summary>
@@ -1135,7 +1049,7 @@ namespace GVK_ToolCore_Tools
             }
             sb.AppendLine(string.Format(" • Sky ({0}x{0}x{1}, 100% clear): {2} of {3} cells blocked {4}",
                 Width, SkyLayers, _skyBlocked, _skyCells, _skyObstructed ? "[OBSTRUCTED]" : "[CLEAR]"));
-            sb.AppendLine("A lane is open when its line at every height is clear.");
+            sb.AppendLine("A lane is open when its cells at every height are empty.");
             sb.AppendLine("Your and your faction's grids count; other");
             sb.AppendLine("factions', NPC grids, terrain and people do not.");
 
@@ -1216,7 +1130,6 @@ namespace GVK_ToolCore_Tools
             _terminalControlsInitialized = false;
             _groupGrids.Clear();
             _subgridBlocks.Clear();
-            _hits.Clear();
             _nearEntities.Clear();
             _countedGrids.Clear();
             _gridBuilders.Clear();
@@ -1232,8 +1145,9 @@ namespace GVK_ToolCore_Tools
     public class GVK_ClearanceDrawSession : MySessionComponentBase
     {
         private static readonly MyStringId WireframeMaterial = MyStringId.GetOrCompute("GizmoDrawLine");
-        private static readonly Vector4 LaneClearColor = new Color(60, 230, 90, 200).ToVector4();
-        private static readonly Vector4 LaneBlockedColor = new Color(255, 50, 50, 200).ToVector4();
+        private static readonly Color LaneClearColor = new Color(60, 230, 90, 200);
+        private static readonly Color LaneBlockedColor = new Color(255, 50, 50, 200);
+        private const double LaneCellHalf = 0.4;   // half a lane box's side, in cells
 
         // Snapshot buffer: reused each frame to avoid iterating the live HashSet from
         // the render thread while the sim thread may be modifying it. (Audit #12)
@@ -1272,19 +1186,24 @@ namespace GVK_ToolCore_Tools
                 MatrixD turretWorld = turret.Sorter.WorldMatrix;
                 turretWorld.Translation = baseWorldPos;
 
-                // Sight lanes: one line per layer, from the turret's side to the 5x5 edge, green if clear.
+                // Sight lanes: a box on each lane cell per layer, in the turret's frame, green if the lane's
+                // layer is clear and red if blocked. Boxes are a little smaller than a cell so neighbours read apart.
                 double gs = grid.GridSize;
-                Vector3D up = turretWorld.Up * gs;
-                Vector3D right = turretWorld.Right * gs;
-                Vector3D back = turretWorld.Backward * gs;
+                var r = new Vector3D(LaneCellHalf * gs);
                 for (int lane = 0; lane < GVK_SalvageTurretClearance.LaneCount; lane++)
                 {
-                    Vector3D dir = right * GVK_SalvageTurretClearance.LaneX[lane] + back * GVK_SalvageTurretClearance.LaneZ[lane];
+                    int dx = GVK_SalvageTurretClearance.LaneX[lane];
+                    int dz = GVK_SalvageTurretClearance.LaneZ[lane];
                     for (int h = 0; h < GVK_SalvageTurretClearance.LaneHeights; h++)
                     {
-                        Vector3D level = baseWorldPos + up * (GVK_SalvageTurretClearance.WorkspaceBottomLayer + h);
-                        Vector4 color = turret.RayBlockedAt(lane, h) ? LaneBlockedColor : LaneClearColor;
-                        MySimpleObjectDraw.DrawLine(level + dir * 0.5, level + dir * GVK_SalvageTurretClearance.RayEnd, WireframeMaterial, ref color, 0.05f);
+                        Color color = turret.LaneBlockedAt(lane, h) ? LaneBlockedColor : LaneClearColor;
+                        double y = (GVK_SalvageTurretClearance.WorkspaceBottomLayer + h) * gs;
+                        for (int step = 1; step <= 2; step++)
+                        {
+                            var c = new Vector3D(dx * step * gs, y, dz * step * gs);
+                            var cell = new BoundingBoxD(c - r, c + r);
+                            MySimpleObjectDraw.DrawTransparentBox(ref turretWorld, ref cell, ref color, MySimpleObjectRasterizer.Wireframe, 1, 0.03f, null, WireframeMaterial, false);
+                        }
                     }
                 }
 

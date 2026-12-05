@@ -8,7 +8,7 @@ covers:
 
 # Heavy Salvage Beam Turret
 
-The design document for the turret and its anti-bunker clearance rule. The clearance rule was reworked on 2026-11-07 ([GVK-Settings#750](https://github.com/GV-Server-Mods/GVK-Settings/issues/750)): 8 sight lanes around the turret's moving parts and a 5x5x5 sky above them replace the 7x7x4 workspace and 7x7x7 sky, and every grid counts except other factions' (owner, 2026-11-07). The lanes and the sky are measured from the turret's bottom cell, and that cell, the base, is deliberately not checked (see Model Bounding Box).
+The design document for the turret and its anti-bunker clearance rule. The clearance rule was reworked on 2026-11-07 ([GVK-Settings#750](https://github.com/GV-Server-Mods/GVK-Settings/issues/750)): 8 sight lanes around the turret's moving parts and a 5x5x5 sky above them replace the 7x7x4 workspace and 7x7x7 sky, and every grid counts except other factions' (owner, 2026-11-07). Since 2026-12-04 the lanes are checked cell by cell instead of by physics ray, so hollow blocks such as passages can't box the turret in (owner, 2026-11-28). The lanes and the sky are measured from the turret's bottom cell, and that cell, the base, is deliberately not checked (see Model Bounding Box).
 
 ## 1. Design Intent & Background
 
@@ -68,16 +68,18 @@ Seen from above, the lanes run from the turret to the edge of the $5\times 5$ ar
 
 ### Sight lanes ($Y=1 \dots 3$)
 * **Lanes:** 8 directions from the turret, front, back, both sides and the 4 diagonals, each out to the edge of the $5\times 5$ area ($5\text{ m}$ straight, $7.1\text{ m}$ diagonal). "Front" is the block's own front.
-* **Rays:** each lane is a physics ray at each of the turret's 3 layers above the base, through the middle of the layer. A lane is open only if all 3 are clear.
+* **Cells:** at each of the turret's 3 layers above the base, a lane is the 2 cells out from the turret in its direction: 1 and 2 steps out. A layer is closed when any counted block fills one of them, whatever its shape or collision. A lane is open only if all 3 layers are.
 * **Rule:** at least **5 of the 8 lanes** must be open.
 * **What it allows and stops:**
-  * Flat panels, catwalks and floor plates on the deck around the turret sit below the rays and pass (if their collision is thin, see What counts as blocked).
+  * Flat panels, catwalks and floor plates on the deck around the turret sit in the base layer and pass.
+  * Passages, window frames, railings, lights, panels, scaffolding and doors (open or shut) in a lane cell close it, like armor does.
   * A column on each of the turret's 4 faces hides it from the sides and fails. Columns on 2 neighbouring faces also close the diagonal between them (they meet corner to corner), so 3 face columns close 5 lanes and fail; 2 pass.
   * A wall on one side blocks 3 lanes (that side and its 2 diagonals) and passes; walls on 2 sides fail.
-  * Conveyors, lights or part of a rover cab beside the turret pass as long as 5 lanes stay open.
-* **Doors count as closed:** a door in a cell a ray crosses blocks it, open or shut (owner request that the rule not be exploitable, 2026-11-07). A door raises no event when it opens or shuts, so otherwise a player could shut doors around a working turret and keep it running until the next check.
-* **Diagonals:** a diagonal passes exactly through the corner where its 2 side cells meet. A block on one side leaves it open; a block on the diagonal, or 2 blocks meeting corner to corner across it, closes it. The script casts 2 rays a few centimetres either side of the line to get this answer every time.
-* **History:** a 5x5x3 workspace (at most 18 of 72 cells blocked) was used for part of 2026-11-07. It counted a thin floor panel as a full block, yet passed 4 columns on the turret's faces (12 cells), so the owner replaced it with these sight lanes (owner, 2026-11-07).
+  * A ring of passages (or anything else) around the turret closes every lane it fills; the turret switches off at 4 closed.
+* **Diagonals:** a diagonal passes exactly through the corners where its side cells meet. A layer is closed by a block on the diagonal's own cells, or by blocks on both sides of its line at that layer: one at $(dx, 0)$ or $(2dx, dz)$ and one at $(0, dz)$ or $(dx, 2dz)$, meeting corner to corner across it. A block on one side only leaves it open, and so do blocks on both sides at different heights.
+* **History:**
+  * A 5x5x3 workspace (at most 18 of 72 cells blocked) was used for part of 2026-11-07. It counted a thin floor panel as a full block, yet passed 4 columns on the turret's faces (12 cells), so the owner replaced it with sight lanes (owner, 2026-11-07).
+  * From 2026-11-07 to 2026-12-04 each lane layer was a physics ray through the middle of its cells, with doors counted by cell. A ray only saw a block's collision, so a passage turned to face the turret (hollow in the middle), window frames and catwalks let the ray through while walling the turret in. Players surrounded the turret with passages, so the owner chose cell lanes (owner, 2026-11-28).
 
 ### The Overhead Sky ($Y=4 \dots 8$)
 * **Footprint & Height:** $5\times 5$ large grid blocks, 5 blocks tall ($12.5\text{m}$), directly above the lanes.
@@ -88,12 +90,11 @@ Seen from above, the lanes run from the turret to the edge of the $5\times 5$ ar
 * **History:** until 2026-11-07 the workspace was $7\times 7\times 4$ (48 of 193 cells, earlier 12 per layer) with a $7\times 7\times 7$ sky above it. A box tight around the turret passed it, so the owner chose a smaller zone instead (owner, 2026-11-07).
 
 ### What counts as blocked (lanes and sky)
-* **The turret's own grid:** in the sky, any block in the cell. In a lane, any block whose collision the ray hits; the turret itself and its moving parts never count.
+* **The turret's own grid:** any block in the cell, lanes and sky alike; the turret itself and its moving parts never count.
 * **Other grids:** the same, for any grid that is a rotor, hinge, piston or suspension subgrid of the turret's grid, or belongs to the turret's owner or a member of the owner's faction (owner, 2026-11-07). Small grids included. So a roof on a hinge, a garage or hangar that is its own grid, or a shell docked by connector or landing gear all count. A grid belongs to its first big owner; an armor-only grid has none, so it belongs to whoever built it (the first block the grid lists, cached per grid).
-* **Doors** in a lane count as closed (see Sight lanes); in the sky every block counts anyway.
-* **Thin blocks in a lane** [SOFT]: the ray hits a block's collision, not its cell, so a panel the ray passes over does not count. Some decorative blocks may have full-cell collision; the in-game test checks this.
+* **Any part in a cell counts:** a multi-cell block fills every cell it covers. For another grid, the script maps the centre of each of its cells into the turret's cells, so a small-grid block counts in the large cell that holds it.
 * **Terrain does not count.** A voxel check was tried on 2026-11-07 and removed the same day.
-* **Not counted:** grids of players outside the owner's faction, so another faction can't switch a turret off by parking next to it (they could already weld a block onto its grid); NPC grids and grids built by nobody (ships, bases, wrecks, loose debris), since nobody builds a bunker from an NPC grid and a passing NPC ship or a wreck piece in a lane shouldn't switch a turret off (owner, 2026-11-07); and projections. Allies in another faction count as outside. Until 2026-11-07 only the turret's grid and its mechanical subgrids counted, so a separate grid could roof or wall the turret; the owner chose this rule over counting every grid the rays hit, which would let an enemy rover or a passing player switch it off (owner, 2026-11-07).
+* **Not counted:** grids of players outside the owner's faction, so another faction can't switch a turret off by parking next to it (they could already weld a block onto its grid); NPC grids and grids built by nobody (ships, bases, wrecks, loose debris), since nobody builds a bunker from an NPC grid and a passing NPC ship or a wreck piece in a lane shouldn't switch a turret off (owner, 2026-11-07); and projections. Allies in another faction count as outside. Until 2026-11-07 only the turret's grid and its mechanical subgrids counted, so a separate grid could roof or wall the turret; the owner chose this rule over counting every grid in the area, which would let an enemy rover or a passing player switch it off (owner, 2026-11-07).
 * **"Up"** is the block's own up. A turret mounted sideways or upside down checks a sideways or downward sky.
 
 ### Taller block
@@ -107,12 +108,12 @@ With hundreds of blocks ticking on a multiplayer server, keeping sim-speed at 60
 
 1. **Zero Garbage Collection (GC) in Sim Ticks:**
    * The 125 sky cell offsets are built once, from the block definition's height, into a static array (`BuildLayout()`).
-   * No `new List`, LINQ queries, or closures are allocated during clearance evaluations. The only allocation is the game's own: the ModAPI hands back each ray hit as an `IHitInfo`, a few small objects per ray.
-   * The occupancy grid, the ray hit list and the grid/block lists are static and reused by every turret (all checks run on the game thread, as `CastRay` requires).
+   * No `new List`, LINQ queries, or closures are allocated during clearance evaluations.
+   * The occupancy grid (lane layers and sky, 5x5x8) and the grid/block lists are static and reused by every turret (all checks run on the game thread).
 
 2. **Event-Driven Checks plus a 60-second Safety Check:**
    * A check runs when something that could change the result happens, and otherwise once a minute (it was every 10 seconds until 2026-11-07; owner, 2026-11-07).
-   * **Blocks added to or removed from the turret's grid** (`OnBlockAdded`, `OnBlockRemoved`): a check at the next update (within ~1.7 s) and a second one ~1.7 s later, because a new or removed block's collision can lag behind the event [SOFT].
+   * **Blocks added to or removed from the turret's grid** (`OnBlockAdded`, `OnBlockRemoved`): a check at the next update (within ~1.7 s) and a second one ~1.7 s later, since a split or merge can still be settling at the first [SOFT]. (Until 2026-12-04 the second check also covered ray lanes, whose collision could lag behind the event.)
    * **Split or merge:** a merge moves the turret onto the other grid with a new position and orientation and closes the old grid, whose events stop [HARD] (`MyCubeGrid.MoveBlocksAndClose`). Every update the turret checks whether its grid changed and, if so, hooks the new grid, recomputes its bottom cell and orientation, and re-checks. Before 2026-11-07 a merged turret kept its old position, so its zones could sit in the wrong place.
    * **Grid watch:** subgrids and separate grids raise no events on the turret's grid. Every update (~1.7 s) the turret finds the counted grids reaching into its area (a bounds query and a group lookup) and compares them with what the last check saw: how many, their block count, and their position and facing relative to its grid (a change of more than 10 cm or about 0.6 degrees). A change triggers a check, so a hinged roof, a piston wall or a friendly ship parked over it is caught within ~1.7 s.
    * **Owner change** (a hacked or rewelded turret) is watched the same way. **Switching it on** checks at once (item 4).
@@ -120,10 +121,10 @@ With hundreds of blocks ticking on a multiplayer server, keeping sim-speed at 60
    * It initializes on spawn (instant evaluation when unhangared, admin-spawned, or loaded from a save), with a second check once the physics has settled.
 
 3. **CPU Cost:**
-   * Each check casts 24 to 36 short rays on a client or local game (12 for the straight lanes, 1 or 2 per diagonal layer), reads the sky from the turret's own grid cell by cell (125 lookups) plus 72 lookups for doors. Each counted grid reaching into the area costs whichever is fewer: its own cells inside the area (a few hundred lookups for a large-grid base) or all its blocks (a small subgrid).
-   * **A dedicated server needs only the verdict**, since each client works out the Control Panel text and the wireframe itself. It skips the lanes when the sky already fails, stops a lane at its first blocked layer, and stops once 5 lanes are open or 4 blocked: 15 rays for a clear turret. The verdict is the same as with every ray cast.
-   * Estimate [SOFT]: about 0.1 to 0.25 ms per check on a client, roughly 10 to 25 times the old cell count (about 10 us), once a minute per idle turret. The game spreads every 100-tick update over 100 frames [HARD] (`MyParallelEntityUpdateOrchestrator`, `MyDistributedTypeUpdater(100)`), so turrets don't check on the same frame.
-   * **Timing log** (2026-11-07): `TimingLog` in the script is off in releases. Set it to `true` in a local build and it writes the average and worst time per check and the rays per check to the game log every 20 checks.
+   * Each check reads the turret's own grid cell by cell over the lane layers and the sky (200 lookups), then reads the lanes from that occupancy grid (array reads, no physics). Each counted grid reaching into the area costs whichever is fewer: its own cells inside the area (a few hundred lookups for a large-grid base) or all its blocks (a small subgrid).
+   * **A dedicated server needs only the verdict**, since each client works out the Control Panel text and the wireframe itself. It skips the lanes when the sky already fails, stops a lane at its first blocked layer, and stops once 5 lanes are open or 4 blocked. The verdict is the same as with every lane read.
+   * Estimate [SOFT]: around 10 to 20 us per check for a turret with nothing else near it, once a minute per idle turret. The ray lanes used until 2026-12-04 cost about 0.1 to 0.25 ms. The game spreads every 100-tick update over 100 frames [HARD] (`MyParallelEntityUpdateOrchestrator`, `MyDistributedTypeUpdater(100)`), so turrets don't check on the same frame.
+   * **Timing log** (2026-11-07): `TimingLog` in the script is off in releases. Set it to `true` in a local build and it writes the average and worst time per check to the game log every 20 checks.
 
 4. **Other Factions' Grids Are Ignored:**
    * The turret's grid, its mechanical group (`GridLinkTypeEnum.Mechanical`), and grids of the owner or the owner's faction count.
@@ -162,7 +163,7 @@ Modifying and maintaining ToolCore weapons requires defensive engineering around
 
 ### Model Bounding Box
 * The block is $1\times 4\times 1$ with `<ModelOffset x="0" y="-1.25" z="0" />` in `CubeBlocks_GVK_Tools.sbc` (until 2026-11-07, $1\times 3\times 1$ with offset 0).
-* An earlier $1\times 2\times 1$ version lowered the bounding box centre by $1.25\text{ m}$ and sank the model halfway into the deck; it needed a $1.25\text{ m}$ model offset. The sight lanes ignore any hit inside the turret's own cells.
+* An earlier $1\times 2\times 1$ version lowered the bounding box centre by $1.25\text{ m}$ and sank the model halfway into the deck; it needed a $1.25\text{ m}$ model offset. The sight lanes never read the turret's own cells.
 * The model sits at the centre of the block's bounding box, so each extra cell of `Size` Y lifts it by half a cell ($1.25\text{ m}$). A 4-tall block needs `<ModelOffset y="-1.25" />`, a 5-tall one $-2.5$.
 * **A block's `Position` is its centre cell, not its bottom one** [HARD]: `MySlimBlock.ComputePositionInGrid` adds the definition's `Center`, which defaults to `(Size - 1) / 2`. For the old 3-tall block that was the middle cell; for the 4-tall block it is the second cell from the bottom. The script used `Position` as the bottom cell until 2026-11-07, so every zone sat one cell too high: the deck layer beside the turret went unchecked, and the cell directly on top of the turret was skipped as part of the turret. It now steps down from `Position` by `Center.Y` cells to the bottom cell, and leaves that base layer out on purpose (owner, 2026-11-07).
 
@@ -211,7 +212,7 @@ Players receive transparent, actionable feedback directly in the block's Control
    • Sight lanes (8 directions out to the 5x5 edge, min 5 open): 6 open [CLEAR]
      Blocked: right, back-right
    • Sky (5x5x5, 100% clear): 0 of 125 cells blocked [CLEAR]
-  A lane is open when its line at every height is clear.
+  A lane is open when its cells at every height are empty.
   Your and your faction's grids count; other
   factions', NPC grids, terrain and people do not.
   ```
@@ -225,7 +226,7 @@ Players receive transparent, actionable feedback directly in the block's Control
    • Sight lanes (8 directions out to the 5x5 edge, min 5 open): 4 open [OBSTRUCTED]
      Blocked: front, right, back, left
    • Sky (5x5x5, 100% clear): 0 of 125 cells blocked [CLEAR]
-  A lane is open when its line at every height is clear.
+  A lane is open when its cells at every height are empty.
   Your and your faction's grids count; other
   factions', NPC grids, terrain and people do not.
 
@@ -239,6 +240,6 @@ Players receive transparent, actionable feedback directly in the block's Control
 ### Client-Side Holographic Wireframe
 Players can toggle `[Show Clearance Zone: Visible / Hidden]` in the terminal:
 * Draws, in world space via `MySimpleObjectDraw`, sized from the block's height:
-  * **Sight lanes:** 24 lines, one per lane and layer, from the turret's side to the edge of the 5x5 area. Each is **green** when its ray is clear and **red** when blocked. A lane with any red line is blocked.
+  * **Sight lanes:** a wireframe box on each of the 2 cells of every lane at every layer (48 boxes), drawn a little smaller than a cell. A lane's boxes at a layer are **green** when that layer is clear and **red** when it is closed. A lane with any red box is blocked. A diagonal closed corner to corner shows red on its own cells, though the blocks sit beside them.
   * **Sky:** a $12.5\text{m} \times 12.5\text{m} \times 12.5\text{m}$ wireframe box ($Y=4 \dots 8$), sky blue when open and **red** if even 1 cell is blocked.
 * **Camera Culling:** Automatically stops rendering if the player moves further than **50 meters** away, preserving client GPU frametimes.

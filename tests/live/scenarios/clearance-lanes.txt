@@ -1,0 +1,52 @@
+# Salvage Beam Turret clearance (hub #750): sight lanes are checked by cell, so a hollow block such as a
+# passage closes a lane. Grid cells: the turret's base is y=0, the lanes run at y=1..3, the sky is y=4..8;
+# -z is the turret's front, +x its right.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+
+# Passages on the deck beside the base (y=0) change nothing.
+place t Passage/@1,0,0
+place t Passage/@0,0,-1
+place t LargeBlockFloorCenter@-1,0,0
+wait 3
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]"
+
+# One passage on the right face closes only the right lane.
+place t Passage/@1,1,0
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"Blocked: right" within=3
+
+# One on the front face at another height closes front, but not front-right: the two never meet
+# corner to corner at the same layer.
+place t Passage/@0,2,-1
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"Blocked: front, right" within=3
+
+# One on the front face at the same layer closes front-right corner to corner: 2 face columns pass.
+place t Passage/@0,1,-1
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"Blocked: front, front-right, right" within=3
+
+# A third on the back face closes back and back-right too: 5 closed, the turret goes off.
+place t Passage/@0,1,1
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"only 3 of 8 open" within=3
+
+# Taking it away brings the turret back on by itself.
+remove t/@0,1,1
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"5 open [CLEAR]" within=3
+
+# A railing at the far end of a lane closes it: 4 closed, the turret goes off.
+place t ContinuousRailingStraight@-2,1,0
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"Blocked: front, front-right, right, left" within=3
+remove t/@-2,1,0
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"5 open [CLEAR]" within=3
+
+# The sky: one block above the turret switches it off.
+place t LargeBlockArmorBlock@0,4,0
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"Sky obstructed" within=3
+
+# A separate grid in the left and front-left lanes counts while it is the owner's, and not once it is an NPC's.
+remove t/@0,4,0
+expect t/GVK_LargeSalvageBeamTurret enabled=true within=3
+build sep LargeBlockBatteryBlock@0,0,0 LargeBlockBatteryBlock@0,0,2 at=t/GVK_LargeSalvageBeamTurret+-5,2.5,-5 pin noplate owner=player
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"right, left, front-left" within=3
+set sep owner=pirate
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"5 open [CLEAR]" within=3

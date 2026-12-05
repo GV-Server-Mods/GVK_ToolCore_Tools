@@ -45,7 +45,7 @@ The ship tools of the **GV: Deserts of Kharak (GVK)** server, built on ToolCore:
 | The mod storage key that keeps the turret's re-enable flag through a restart | `Content/Data/GVK_EntityComponents.sbc` |
 
 ## The salvage turret in brief
-The turret checks 8 sight lanes (front, back, sides and diagonals) out to the edge of a 5x5 area around its moving parts, as physics rays at each of its 3 layers above the base; at least 5 lanes must be fully clear, and doors in a lane count as closed. The 5x5x5 sky above that must stay completely clear. The base layer is not checked. Blocks count on its own grid, its rotor, hinge and piston subgrids, and any grid of the owner or the owner's faction; other factions' grids, NPC grids, terrain and people don't. A violation shuts it down, shows the blocked lanes and sky cells in its control panel, and can draw a wireframe of the legal space; it switches back on once cleared, even after a restart. NPC-owned turrets are exempt. The whole design, including the ToolCore workarounds and why the beam is a line and not a sphere, is in [Docs/design/salvage-beam-turret.md](Docs/design/salvage-beam-turret.md).
+The turret checks 8 sight lanes (front, back, sides and diagonals) out to the edge of a 5x5 area around its moving parts, cell by cell at each of its 3 layers above the base; at least 5 lanes must be fully clear. Any block in a lane cell closes it, whatever its shape, so passages, window frames, railings and doors count. The 5x5x5 sky above that must stay completely clear. The base layer is not checked. Blocks count on its own grid, its rotor, hinge and piston subgrids, and any grid of the owner or the owner's faction; other factions' grids, NPC grids, terrain and people don't. A violation shuts it down, shows the blocked lanes and sky cells in its control panel, and can draw a wireframe of the legal space; it switches back on once cleared, even after a restart. NPC-owned turrets are exempt. The whole design, including the ToolCore workarounds and why the beam is a line and not a sphere, is in [Docs/design/salvage-beam-turret.md](Docs/design/salvage-beam-turret.md).
 
 ## For other modders
 Worth reading in the design doc:
@@ -60,10 +60,11 @@ Worth reading in the design doc:
 | `Content/Models/`, `Content/Textures/` | Turret and tool models and icons |
 | `ModScripts/` | The turret's clearance script |
 | `Docs/design/` | How the turret works ([index](Docs/design/README.md)) |
+| `tests/live/scenarios/`, `setk.ini` | SETestKit scenarios: the mod loads, and the turret's clearance rule |
 | `tools/Update-Readme.ps1` | Rebuilds the tools table and the design index, and checks them (`-Check`) |
 
 ## Building
-An MDK2 mod project. `dotnet build -c Release`, or Ctrl+Shift+B in VS Code, packs and deploys it to your local Mods folder. Check the deployed copy has your change before testing in game.
+An MDK2 mod project. `dotnet build -c Release`, or Ctrl+Shift+B in VS Code, packs and deploys it to your local Mods folder. Check the deployed copy has your change before testing in game. `setk test` ([SETestKit](https://github.com/Gauge/SETestKit)) lints the mod and runs its scenarios without starting the game.
 
 ## Design docs
 [Docs/design/README.md](Docs/design/README.md).

@@ -1,0 +1,7 @@
+# GVK_ToolCore_Tools loads without errors, and each of its blocks can be built and runs.
+expect world def.errors=none
+build large GVK_LargeSalvageBeamTurret GVK_LargeBlockDrill GVK_LargePrototechDrill GVK_LargeShipWelder GVK_LargeShipGrinder GVK_LargeBlockDrillReskin GVK_LargeShipWelderReskin GVK_LargeShipGrinderReskin
+expect large exists=true
+build small GVK_SmallBlockDrill GVK_SmallShipWelder GVK_SmallShipGrinder GVK_SmallBlockDrillReskin GVK_SmallShipWelderReskin GVK_SmallShipGrinderReskin
+expect small exists=true
+wait 3
