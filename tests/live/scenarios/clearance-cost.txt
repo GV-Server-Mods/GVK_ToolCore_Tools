@@ -1,0 +1,16 @@
+# Salvage Beam Turret clearance (hub #750, runbook E15 (p)): what the clearance rule costs a server tick. `cost 600`
+# profiles the mod's own code over 600 ticks and sets `world cost.us` (microseconds per tick). The ceiling is the
+# suggested 0.05 ms a tick (50 us) for one turret; the measured cost was about 1 us a tick on 2026-12-05, so this guards
+# against a rule change that makes the check cost real time.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+cost 600
+expect world cost.us<50
+
+# The same with the worst case near it: a big grid of the owner's round the turret, so every check reads its cells and
+# the turret is off.
+build sep LargeBlockBatteryBlock@0,0,0 LargeBlockArmorBlock@1,0,0 LargeBlockArmorBlock@2,0,0 LargeBlockArmorBlock@3,0,0 LargeBlockArmorBlock@4,0,0 LargeBlockArmorBlock@0,0,1 LargeBlockArmorBlock@0,0,2 LargeBlockArmorBlock@0,0,3 LargeBlockArmorBlock@0,0,4 LargeBlockArmorBlock@4,0,1 LargeBlockArmorBlock@4,0,2 LargeBlockArmorBlock@4,0,3 LargeBlockArmorBlock@4,0,4 at=t/GVK_LargeSalvageBeamTurret+-5,0,-5 pin noplate owner=player
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"Sight lanes blocked" within=3
+cost 600
+expect world cost.us<50

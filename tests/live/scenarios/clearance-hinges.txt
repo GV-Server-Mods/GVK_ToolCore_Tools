@@ -1,0 +1,59 @@
+# Salvage Beam Turret clearance (hub #750, runbook E15 (g), (n) and (h)): parts on a hinge count where they are now, and
+# the turret rechecks when they swing. Grid cells: the turret's base is y=0, the lanes run at y=1..3, the sky is y=4..8;
+# -z is the turret's front, +x its right. A hinge at turret cell (-3,y,0) puts the first block of its head's row (head
+# cell 1,0,0) at (-2,y,0), a head block at 1,1,0 at (-2,y+1,0).
+
+# (g) A roof on a hinge over the turret switches it off (sky); swung up out of the way it comes back on, and swung back
+# over it switches it off again.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 LargeHinge@-3,3,0:Forward,Up owner=player pin
+until t/Hinge working=true within=5
+expect t/Hinge attached=true
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+place Subgrid LargeBlockArmorBlock@1,1,0
+place Subgrid LargeBlockArmorBlock@2,1,0
+place Subgrid LargeBlockArmorBlock@3,1,0
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"Sky obstructed" within=3
+set t/Hinge Torque=33000000 Velocity=30
+until t/Hinge angle>80 within=20
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+set t/Hinge Velocity=-30
+until t/Hinge angle<5 within=30
+set t/Hinge Velocity=0 RotorLock=true
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"Sky obstructed" within=3
+
+# (n) A wall on a hinge in a lane closes it; swung out of the lane it opens again, and swung back it closes it again.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 LargeHinge@-3,3,0:Forward,Up owner=player pin
+until t/Hinge working=true within=5
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+place Subgrid LargeBlockArmorBlock@1,0,0
+place Subgrid LargeBlockArmorBlock@2,0,0
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"Blocked: left" within=3
+set t/Hinge Torque=33000000 Velocity=30
+until t/Hinge angle>80 within=20
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+set t/Hinge Velocity=-30
+until t/Hinge angle<5 within=30
+set t/Hinge Velocity=0 RotorLock=true
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"Blocked: left" within=3
+
+# (h) A mast 3 cells out, outside the 5x5, rising far above the turret changes nothing: the sky is only the 5x5x5 above it.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+place t LargeBlockArmorBlock@1,0,0
+place t LargeBlockArmorBlock@2,0,0
+place t LargeBlockArmorBlock@3,0,0
+place t LargeBlockArmorBlock@3,1,0
+place t LargeBlockArmorBlock@3,2,0
+place t LargeBlockArmorBlock@3,3,0
+place t LargeBlockArmorBlock@3,4,0
+place t LargeBlockArmorBlock@3,5,0
+place t LargeBlockArmorBlock@3,6,0
+place t LargeBlockArmorBlock@3,7,0
+place t LargeBlockArmorBlock@3,8,0
+place t LargeBlockArmorBlock@3,9,0
+wait 3
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]"
+expect t/GVK_LargeSalvageBeamTurret detail~"0 of 125 cells blocked"

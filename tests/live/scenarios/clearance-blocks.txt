@@ -1,0 +1,49 @@
+# Salvage Beam Turret clearance (hub #750, runbook E15 (m) and (i)): any block in a lane cell closes the lane, whatever
+# it is or its state, and voxels never count. Grid cells: the turret's base is y=0, the lanes run at y=1..3; -z is the
+# turret's front, +x its right. Every part builds its own turret and removes nothing (a block that touches nothing
+# leaves the turret's grid for its own grid when any block is removed).
+
+# (m) A door in a lane cell closes that lane, open or shut.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+place t LargeBlockSlideDoor@1,1,0
+until t/Door working=true within=5
+expect t/Door status=Closed
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"7 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: right"
+set t/Door Open=true
+until t/Door status=Open within=10
+wait 3
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"Blocked: right"
+expect t/GVK_LargeSalvageBeamTurret detail~"7 open [CLEAR]"
+
+# (m) A light in a lane cell closes that lane.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+place t SmallLight@-1,1,0
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"7 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: left"
+
+# (m) An LCD panel in a lane cell closes that lane.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+place t LargeLCDPanel@0,1,-1
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"7 open [CLEAR]" within=3
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: front"
+
+# (i) Voxels around and in the lanes change nothing: the turret sits on the ground, and filled and cut spheres of
+# terrain on every side leave 8 lanes open and the sky clear.
+clear
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+voxel fill t/GVK_LargeSalvageBeamTurret+7,0,0 radius=4 mat=Stone_01
+voxel fill t/GVK_LargeSalvageBeamTurret+-7,0,0 radius=4 mat=Stone_01
+voxel fill t/GVK_LargeSalvageBeamTurret+0,0,7 radius=4 mat=Stone_01
+voxel fill t/GVK_LargeSalvageBeamTurret+0,0,-7 radius=4 mat=Stone_01
+voxel fill t/GVK_LargeSalvageBeamTurret+0,9,0 radius=4 mat=Stone_01
+wait 4
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]"
+expect t/GVK_LargeSalvageBeamTurret detail~"0 of 125 cells blocked"
