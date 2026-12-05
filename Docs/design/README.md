@@ -9,4 +9,5 @@ How GVK_ToolCore_Tools works, one file per system, next to the files it describe
 | Doc | Covered files | Checked |
 | --- | --- | --- |
 | [Heavy Salvage Beam Turret](salvage-beam-turret.md) | 3 | - |
+| [Ship welders, grinders and drills](ship-tools.md) | 3 | - |
 <!-- /GENERATED:design-docs -->
