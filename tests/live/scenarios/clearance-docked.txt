@@ -1,0 +1,42 @@
+# Salvage Beam Turret clearance (hub #750, #844, runbook E15 (k)): an armor shell docked by connector beside the turret
+# switches it off within 2 s, because a separate grid counts while it is the turret owner's, however it got there. The shell
+# is a connector, a column of armor on the connector's side that closes the right lane, and an arm over the top of the
+# turret that obstructs the sky. It starts 60 m away, where it counts for nothing, and is moved in against the turret's own
+# connector: 5.1 m beyond the turret's centre puts the two connectors face to face, a cell and the dock gap apart.
+# `at=t/GVK_LargeSalvageBeamTurret+x,y,z` is in metres in the turret's frame, y=-2.5 being the deck.
+clear
+faction create OTH "Other Faction" npc
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 Connector@1,0,0:Right,Up owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+
+# Another faction's shell docked there changes nothing: it never counts.
+build o Connector@0,0,0:Left,Up LargeBlockArmorBlock@0,1,0 LargeBlockArmorBlock@0,2,0 LargeBlockArmorBlock@0,3,0 LargeBlockArmorBlock@0,4,0 LargeBlockArmorBlock@-1,4,0 LargeBlockArmorBlock@-2,4,0 LargeBlockBatteryBlock@0,5,0 at=t/GVK_LargeSalvageBeamTurret+60,-2.5,0 pin owner=OTH noplate
+move o t/GVK_LargeSalvageBeamTurret+5.1,-2.5,0
+expect o owner=OTH
+wait 3
+expect o/Connector distance:t/Connector<4
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]"
+remove o
+
+# The owner's shell, 60 m away: no effect. Moved in against the connector: off within 2 s, the sky and the right lane named.
+build s Connector@0,0,0:Left,Up LargeBlockArmorBlock@0,1,0 LargeBlockArmorBlock@0,2,0 LargeBlockArmorBlock@0,3,0 LargeBlockArmorBlock@0,4,0 LargeBlockArmorBlock@-1,4,0 LargeBlockArmorBlock@-2,4,0 LargeBlockBatteryBlock@0,5,0 at=t/GVK_LargeSalvageBeamTurret+60,-2.5,0 pin owner=player noplate
+wait 3
+expect t/Connector status=Unconnected
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]"
+move s t/GVK_LargeSalvageBeamTurret+5.1,-2.5,0
+expect t/GVK_LargeSalvageBeamTurret enabled=false within=2
+expect t/GVK_LargeSalvageBeamTurret detail~"Sky obstructed"
+expect t/GVK_LargeSalvageBeamTurret detail~"Blocked: right"
+
+# Docked (locked), it stays off.
+expect t/Connector status=Connectable within=5
+press t/Connector Lock
+until t/Connector status=Connected within=5
+wait 3
+expect t/GVK_LargeSalvageBeamTurret enabled=false detail~"Sky obstructed"
+
+# Undocked and moved away, the turret comes back on by itself.
+press t/Connector Unlock
+until t/Connector attached=false within=5
+move s t/GVK_LargeSalvageBeamTurret+60,-2.5,0
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=5

@@ -1,0 +1,47 @@
+# Salvage Beam Turret range (hub #750, #844, runbook E15 (l)): ToolCore (a Workshop dependency, [mods] workshop) welds and
+# grinds a target within the 250 m of the turret's Turret TargetRadius and Line Length, and nothing past it. Creative mode:
+# welding then needs no components in a cargo container, so this checks range only. The turret tracks and shoots on its
+# own once ToolCore_TrackTargets and ToolCore_Shoot are on. Targets sit on the turret's level (y=5 m above its first lane
+# layer), 240 m ahead (-z) and 260 m behind (+z), with a battery so the grid has an owner ToolCore counts as the turret's own.
+clear
+set world GameMode=Creative
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+set t/GVK_LargeSalvageBeamTurret ToolCore_TrackTargets=true
+set t/GVK_LargeSalvageBeamTurret ToolCore_Shoot=true
+expect t/GVK_LargeSalvageBeamTurret ToolCore_Mode=8
+
+# Weld: a damaged grid 240 m away is welded to full; one 260 m away stays at 30 %.
+build near LargeBlockBatteryBlock@0,0,0 LargeBlockArmorBlock@1,0,0 LargeBlockArmorBlock@2,0,0 at=t/GVK_LargeSalvageBeamTurret+0,5,-240 pin owner=player noplate built=30
+build far LargeBlockBatteryBlock@0,0,0 LargeBlockArmorBlock@1,0,0 at=t/GVK_LargeSalvageBeamTurret+0,5,260 pin owner=player noplate built=30
+expect near distance:t/GVK_LargeSalvageBeamTurret=240.1
+expect far distance:t/GVK_LargeSalvageBeamTurret=260
+expect near/@1,0,0 integrity=30
+expect far/@1,0,0 integrity=30
+expect near/@1,0,0 integrity=100 within=60
+expect near/@2,0,0 integrity=100 within=30
+# The turret has finished with the near grid and has had time to turn round: the far one is untouched.
+wait 20
+expect far/@0,0,0 integrity=30
+expect far/@1,0,0 integrity=30
+# The same grid moved to 230 m is welded, so range was what kept it out.
+move far t/GVK_LargeSalvageBeamTurret+0,5,230
+expect far/@1,0,0 integrity=100 within=60
+remove near
+remove far
+
+# Grind: a whole grid 240 m away is ground away; one 260 m away is untouched.
+set t/GVK_LargeSalvageBeamTurret ToolCore_Mode=16
+expect t/GVK_LargeSalvageBeamTurret ToolCore_Mode=16
+build gnear LargeBlockBatteryBlock@0,0,0 LargeBlockArmorBlock@1,0,0 LargeBlockArmorBlock@2,0,0 at=t/GVK_LargeSalvageBeamTurret+0,5,-240 pin owner=player noplate
+build gfar LargeBlockBatteryBlock@0,0,0 LargeBlockArmorBlock@1,0,0 at=t/GVK_LargeSalvageBeamTurret+0,5,260 pin owner=player noplate
+expect gnear exists=true
+expect gnear/@1,0,0 integrity=100
+expect gnear exists=false within=60
+wait 20
+expect gfar blocks=2
+expect gfar/@0,0,0 integrity=100
+expect gfar/@1,0,0 integrity=100
+# The same grid moved to 230 m is ground away.
+move gfar t/GVK_LargeSalvageBeamTurret+0,5,230
+expect gfar exists=false within=60
