@@ -1,4 +1,4 @@
-"""Salvage Beam Turret build stages BS1 to BS3, built from low-poly proxies of the finished model (se-dev-seut
+"""Salvage Beam Turret build stages BS1 to BS3, built from low-poly proxies of the finished model (se-dev-blender
 block-scenes.md, "Designing the stages").
 
 Run inside GVK_SalvagerTurret.blend. Every stage fills the whole outline (crate, trim ring, canister and antenna) and
