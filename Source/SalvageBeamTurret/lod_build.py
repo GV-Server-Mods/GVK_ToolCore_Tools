@@ -85,7 +85,7 @@ def to_mesh(bm, mats, name):
 def decimate(me, ratio, sc, protect=()):
     """Decimate Collapse through a temporary object in the scene the window shows (the depsgraph's). The faces of the
     materials in protect cost more to collapse (a weight-0 vertex group), so a material the first pass wiped out
-    survives the second (se-dev-seut: never let a decimate pass delete accent faces)."""
+    survives the second (se-dev-blender: never let a decimate pass delete accent faces)."""
     ob = bpy.data.objects.new('TMP_lod', me); sc.collection.objects.link(ob)
     md = ob.modifiers.new('dec', 'DECIMATE'); md.decimate_type = 'COLLAPSE'; md.ratio = ratio
     if protect:
