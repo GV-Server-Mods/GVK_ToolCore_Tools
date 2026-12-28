@@ -1,0 +1,21 @@
+# Salvage Beam Turret in grind mode: a player standing in the beam keeps full health (hub #968). With the grind mode's
+# DamageCharacters true the player loses about 3 health a second here, so the last expect fails.
+# The beam leaves the turret 0.4 m below the block's centre and aims at a block of the target grid, 60 to 65 m ahead and 5 m
+# up. The player floats 52 m out with feet at 3.2 m, so the beam's line crosses the body. Survival, because Creative players
+# take no damage. The armour losing integrity shows the beam is on that line.
+clear
+set world GameMode=Survival
+set player health=100 oxygen=1 hydrogen=1 energy=1 helmet=true jetpack=true dampeners=true
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+build behind LargeBlockBatteryBlock@0,0,0 LargeHeavyBlockArmorBlock@0,0,1 LargeHeavyBlockArmorBlock@0,0,2 at=t/GVK_LargeSalvageBeamTurret+0,5,-65 pin owner=player noplate
+move player t/GVK_LargeSalvageBeamTurret+0,3.2,-52
+set player health=100
+set t/GVK_LargeSalvageBeamTurret ToolCore_Mode=16
+expect t/GVK_LargeSalvageBeamTurret ToolCore_Mode=16
+set t/GVK_LargeSalvageBeamTurret ToolCore_TrackTargets=true
+set t/GVK_LargeSalvageBeamTurret ToolCore_Shoot=true
+expect behind/@0,0,2 integrity<100 within=30
+wait 10
+expect player health=100 dead=false
+set world GameMode=Creative
