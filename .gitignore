@@ -365,3 +365,6 @@ FodyWeavers.xsd
 # Blender backups and checkpoint copies
 *.blend1
 *_before_*.blend
+
+# Concept art, game shots and check renders (public repo: keep them local; owner, 2026-12-28)
+Source/*/art/

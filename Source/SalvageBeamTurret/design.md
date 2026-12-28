@@ -16,6 +16,10 @@ Source: `GVK_SalvagerTurret.blend` in this folder.
 
 ## References (`art/`)
 
+The pictures are not in this repo (owner, 2026-12-28: the public repo holds no concept art or game shots), and git
+ignores the folder. Every `art/` file named in this document is kept on the owner's PC, in
+`C:\Users\blayl\source\reference\GVK_ToolCore_Tools\salvage-beam-turret\`.
+
 | File | What it is | Used for |
 |---|---|---|
 | `game-ref-lowres-1.png`, `game-ref-lowres-2.png` | The Deserts of Kharak canister in game (owner, 2026-11-07: "better artwork") | The look to match |
