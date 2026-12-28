@@ -165,7 +165,7 @@
                 <ActivePower>0.75</ActivePower>
                 <IdlePower>0.002</IdlePower>
                 <NonFriendlyMult>0.25</NonFriendlyMult>
-                <DamageCharacters>true</DamageCharacters>
+                <DamageCharacters>false</DamageCharacters>
                 <AffectOwnGrid>false</AffectOwnGrid>
                 <CacheBlocks>true</CacheBlocks>
                 <Action Type="Primary" SizeRatio="1" SpeedRatio="1" HarvestRatio="1" />

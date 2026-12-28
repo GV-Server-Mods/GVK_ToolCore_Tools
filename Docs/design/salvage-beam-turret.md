@@ -20,8 +20,10 @@ A turret like this invites bunkering: sunk into an armor well or under an overha
 | Setting | Weld | Grind |
 | --- | --- | --- |
 | Work order | Backward: fills a projection from the back, so the inside is built before the hull closes | Forward: takes the first block on the line, so armor comes off before the inside |
-| Speed on non-friendly grids | 1x | 0.25x |
-| Hurts characters | No | Yes |
+| Speed on non-friendly grids | 1x | 0.75x (`NonFriendlyMult` 0.25 is the share ToolCore takes off) |
+| Hurts characters | No | No |
+
+Neither mode hurts players, creatures or NPC astronauts: ToolCore's damage line runs the full 250 m with no check for walls or terrain, so a hurtful beam would reach people behind cover (owner, 2026-12-28).
 
 Both modes reach 250 m and never work the turret's own grid. The turret turns 45 and elevates 30 degrees a second, from -30 to 125 degrees. The other ToolCore settings (power, resource group, beam colours) are explained in [ship-tools.md](ship-tools.md).
 
