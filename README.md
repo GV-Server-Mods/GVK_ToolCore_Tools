@@ -60,7 +60,7 @@ Worth reading in the design doc:
 | `Content/Models/`, `Content/Textures/` | Turret and tool models and icons |
 | `ModScripts/` | The turret's clearance script |
 | `Docs/design/` | How the turret works ([index](Docs/design/README.md)) |
-| `tests/live/scenarios/`, `setk.ini` | SETestKit scenarios: the mod loads, and the turret's clearance rule |
+| `tests/live/scenarios/`, `setk.ini` | SETestKit scenarios: the mod loads, the tools' rates and reach, and the turret's clearance rule |
 | `tools/Update-Readme.ps1` | Rebuilds the tools table and the design index, and checks them (`-Check`) |
 
 ## Building
