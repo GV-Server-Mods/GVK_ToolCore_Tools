@@ -70,7 +70,7 @@
 				<Component Subtype="SteelPlate" Count="10" />
 			</Components>
 			<CriticalComponent Subtype="Computer" Index="0" />
-			<SensorRadius>1.3</SensorRadius>
+			<SensorRadius>2.3</SensorRadius>
 			<DeformationRatio>0.2</DeformationRatio>
 			<UsesDeformation>false</UsesDeformation>
 		</Definition>
@@ -92,7 +92,7 @@
 				<Component Subtype="SteelPlate" Count="10" />
 			</Components>
 			<CriticalComponent Subtype="Computer" Index="0" />
-			<SensorRadius>1.3</SensorRadius>
+			<SensorRadius>2.3</SensorRadius>
 			<DeformationRatio>0.2</DeformationRatio>
 			<UsesDeformation>false</UsesDeformation>
 		</Definition>

@@ -1,0 +1,110 @@
+# Ship tool balance (hub #978): work rates, grinder reach, the turret on enemy grids and the vanilla overrides.
+# World multipliers are 1, so every rate is ToolCore's own. Grids float in space beside the tool.
+clear
+set world GameMode=Creative WelderSpeedMultiplier=1 GrinderSpeedMultiplier=1
+expect world def.errors=none
+
+# Hidden vanilla small welder (ModAdjuster): a block 4.5 m ahead is in reach at radius 2.3, not at vanilla's 1.3.
+expect def:ShipWelder/SmallShipWelder Public=false GuiVisible=false
+build s SmallBlockBatteryBlock@0,0,0 SmallShipWelder@4,0,0 at=space station noplate
+build b LargeBlockGyro@0,0,0 at=s/@4,0,0+0,0,-4.5 station noplate built=5
+until s/Battery working=true within=5
+expect b/@0,0,0 integrity=5
+wait 1
+set s/@4,0,0 enabled=true
+wait 3
+expect b/@0,0,0 integrity>5
+remove b
+remove s
+
+# Welder: 8 blocks at once, each at Speed 1 (7.5 % of a gyro a second). Speed 2 and a cap of 4 give 4 blocks at 65 and 4 at 5.
+build h LargeBlockBatteryBlock@0,0,0 GVK_LargeShipWelder@1,0,0 at=space station noplate
+build v LargeBlockGyro@0,0,0 LargeBlockGyro@1,0,0 LargeBlockGyro@2,0,0 LargeBlockGyro@0,1,0 LargeBlockGyro@1,1,0 LargeBlockGyro@2,1,0 LargeBlockGyro@0,2,0 LargeBlockGyro@1,2,0 at=h/@1,0,0+0,0,-4 station noplate built=5
+until h/Battery working=true within=5
+expect v/@0,0,0 integrity=5
+wait 2
+set h/@1,0,0 ToolCore_Shoot=true
+wait 4
+expect v/@0,0,0 integrity>25 integrity<45
+expect v/@1,0,0 integrity>25 integrity<45
+expect v/@2,0,0 integrity>25 integrity<45
+expect v/@0,1,0 integrity>25 integrity<45
+expect v/@1,1,0 integrity>25 integrity<45
+expect v/@2,1,0 integrity>25 integrity<45
+expect v/@0,2,0 integrity>25 integrity<45
+expect v/@1,2,0 integrity>25 integrity<45
+remove v
+remove h
+
+# Above a cap of 4 ToolCore welds through a separate bulk path. In Survival it still pulls components through the conveyor and
+# repairs blocks.
+set world GameMode=Survival EnvironmentDamageMultiplier=0
+build h LargeBlockBatteryBlock@0,0,0 GVK_LargeShipWelder@1,0,0 LargeBlockSmallContainer@1,0,2 at=space station noplate owner=player
+set h/@1,0,2 item:Component/SteelPlate=2000 item:Component/MetalGrid=200 item:Component/Construction=200 item:Component/LargeTube=50 item:Component/Motor=50 item:Component/Computer=50
+build v LargeBlockGyro@0,0,0 LargeBlockGyro@1,0,0 at=h/@1,0,0+0,0,-4 station noplate built=30
+until h/Battery working=true within=5
+expect v/@0,0,0 integrity=30
+wait 2
+set h/@1,0,0 ToolCore_Shoot=true
+until v/@0,0,0 integrity=100 within=30
+until v/@1,0,0 integrity=100 within=30
+expect h/@1,0,2 item:Component/SteelPlate<2000
+remove v
+remove h
+# The bulk path also builds a projection (Creative: ToolCore's Survival projection welding gets no block in the test engine,
+# at the old values too; the in-game check is in the season test runbook).
+set world GameMode=Creative
+build h LargeBlockBatteryBlock@0,0,0 GVK_LargeShipWelder@1,0,0 at=space station noplate owner=player
+build src LargeBlockArmorBlock@0,0,0 LargeBlockArmorBlock@1,0,0 at=space station noplate
+build p LargeBlockBatteryBlock@0,0,0 LargeProjector@1,0,0 at=h/@1,0,0+0,-2.5,-4 station noplate owner=player
+until p/Projector working=true within=5
+project p/Projector src offset=0,1,0
+until p/Projector buildable>0 within=10
+expect p blocks=2
+wait 2
+set h/@1,0,0 ToolCore_Shoot=true
+until p blocks>2 within=30
+remove p
+remove src
+remove h
+
+# Grinders: each block is out of reach without the 1 m forward offset (6 m large, 5 m small), and a lone block is ground at
+# Speed 1, once a pass (5 % of a heavy armour block a second).
+build g LargeBlockBatteryBlock@0,0,0 GVK_LargeShipGrinder@1,0,0 at=space station noplate
+build a LargeHeavyBlockArmorBlock@0,0,0 at=g/@1,0,0+0,0,-6 station noplate
+until g/Battery working=true within=5
+expect a/@0,0,0 integrity=100
+wait 2
+set g/@1,0,0 ToolCore_Shoot=true
+wait 6
+expect a/@0,0,0 integrity>60 integrity<80
+remove a
+remove g
+
+build s SmallBlockBatteryBlock@0,0,0 GVK_SmallShipGrinder@4,0,0 at=space station noplate
+build c LargeHeavyBlockArmorBlock@0,0,0 at=s/@4,0,0+0,0,-5 station noplate
+until s/Battery working=true within=5
+expect c/@0,0,0 integrity=100
+wait 2
+set s/@4,0,0 ToolCore_Shoot=true
+wait 6
+expect c/@0,0,0 integrity>60 integrity<80
+remove c
+remove s
+
+# Salvage Beam Turret: an enemy grid is ground at half the speed of the turret's own. At 0.75x the enemy block reads about 54.
+build t GVK_LargeSalvageBeamTurret@0,0,0 LargeBlockBatteryBlock@4,0,4 owner=player at=space pin
+expect t/GVK_LargeSalvageBeamTurret enabled=true detail~"8 open [CLEAR]" within=3
+set t/GVK_LargeSalvageBeamTurret ToolCore_Mode=16
+set t/GVK_LargeSalvageBeamTurret ToolCore_TrackTargets=true
+wait 2
+set t/GVK_LargeSalvageBeamTurret ToolCore_Shoot=true
+build foe LargeHeavyBlockArmorBlock@0,0,1 LargeBlockBatteryBlock@0,0,0 at=t/GVK_LargeSalvageBeamTurret+0,5,-60 station noplate owner=pirate
+until foe/@0,0,1 integrity<100 within=30
+wait 12
+expect foe/@0,0,1 integrity>62 integrity<76
+remove foe
+build own LargeHeavyBlockArmorBlock@0,0,1 LargeBlockBatteryBlock@0,0,0 at=t/GVK_LargeSalvageBeamTurret+0,5,-60 station noplate owner=player
+until own/@0,0,1 integrity<100 within=30
+wait 12
+expect own/@0,0,1 integrity>30 integrity<46

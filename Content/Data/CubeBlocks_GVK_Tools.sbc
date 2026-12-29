@@ -164,7 +164,7 @@
                 <HarvestRatio>1</HarvestRatio>
                 <ActivePower>0.75</ActivePower>
                 <IdlePower>0.002</IdlePower>
-                <NonFriendlyMult>0.25</NonFriendlyMult>
+                <NonFriendlyMult>0.5</NonFriendlyMult>
                 <DamageCharacters>false</DamageCharacters>
                 <AffectOwnGrid>false</AffectOwnGrid>
                 <CacheBlocks>true</CacheBlocks>
@@ -621,8 +621,8 @@
                 <WorkOrigin>Centre</WorkOrigin>
                 <Offset x="0" y="0" z="-2.684025" />
                 <Radius>4.0</Radius>
-                <Speed>2</Speed>
-                <WorkRate>4</WorkRate>
+                <Speed>1</Speed>
+                <WorkRate>8</WorkRate>
                 <UpdateInterval>20</UpdateInterval>
                 <ActivePower>0.002</ActivePower>
                 <IdlePower>0.0001</IdlePower>
@@ -714,8 +714,8 @@
                 <WorkOrigin>Centre</WorkOrigin>
                 <Offset x="0" y="0" z="-1.328698" />
                 <Radius>2.3</Radius>
-                <Speed>2</Speed>
-                <WorkRate>4</WorkRate>
+                <Speed>1</Speed>
+                <WorkRate>8</WorkRate>
                 <UpdateInterval>20</UpdateInterval>
                 <ActivePower>0.002</ActivePower>
                 <IdlePower>0.0001</IdlePower>
@@ -810,10 +810,10 @@
                 <EffectShape>Sphere</EffectShape>
                 <WorkOrder>Forward</WorkOrder>
                 <WorkOrigin>Centre</WorkOrigin>
-                <Offset x="0" y="0" z="-1.580273" />
+                <Offset x="0" y="0" z="-2.580273" />
                 <Radius>2.8</Radius>
-                <Speed>2</Speed>
-                <WorkRate>2</WorkRate>
+                <Speed>1</Speed>
+                <WorkRate>4</WorkRate>
                 <UpdateInterval>20</UpdateInterval>
                 <ActivePower>0.002</ActivePower>
                 <IdlePower>0.0001</IdlePower>
@@ -821,7 +821,7 @@
                 <PickUpFloatings>true</PickUpFloatings>
                 <DamageCharacters>true</DamageCharacters>
                 <GrindToWaste>false</GrindToWaste>
-                <CacheBlocks>true</CacheBlocks>
+                <CacheBlocks>false</CacheBlocks>
                 <Event Trigger="Firing">
                     <Animation>
                         <Subpart>grinder1</Subpart>
@@ -917,10 +917,10 @@
                 <EffectShape>Sphere</EffectShape>
                 <WorkOrder>Forward</WorkOrder>
                 <WorkOrigin>Centre</WorkOrigin>
-                <Offset x="0" y="0" z="-1.080327" />
+                <Offset x="0" y="0" z="-2.080327" />
                 <Radius>2.6</Radius>
-                <Speed>2</Speed>
-                <WorkRate>2</WorkRate>
+                <Speed>1</Speed>
+                <WorkRate>4</WorkRate>
                 <UpdateInterval>20</UpdateInterval>
                 <ActivePower>0.002</ActivePower>
                 <IdlePower>0.0001</IdlePower>
@@ -928,7 +928,7 @@
                 <PickUpFloatings>true</PickUpFloatings>
                 <DamageCharacters>true</DamageCharacters>
                 <GrindToWaste>false</GrindToWaste>
-                <CacheBlocks>true</CacheBlocks>
+                <CacheBlocks>false</CacheBlocks>
                 <Event Trigger="Firing">
                     <Animation>
                         <Subpart>grinder1</Subpart>
@@ -1261,8 +1261,8 @@
                 <WorkOrigin>Centre</WorkOrigin>
                 <Offset x="0" y="0" z="-2.684025" />
                 <Radius>4.0</Radius>
-                <Speed>2</Speed>
-                <WorkRate>4</WorkRate>
+                <Speed>1</Speed>
+                <WorkRate>8</WorkRate>
                 <UpdateInterval>20</UpdateInterval>
                 <ActivePower>0.002</ActivePower>
                 <IdlePower>0.0001</IdlePower>
@@ -1351,8 +1351,8 @@
                 <WorkOrigin>Centre</WorkOrigin>
                 <Offset x="0" y="0" z="-1.328698" />
                 <Radius>2.3</Radius>
-                <Speed>2</Speed>
-                <WorkRate>4</WorkRate>
+                <Speed>1</Speed>
+                <WorkRate>8</WorkRate>
                 <UpdateInterval>20</UpdateInterval>
                 <ActivePower>0.002</ActivePower>
                 <IdlePower>0.0001</IdlePower>
@@ -1449,10 +1449,10 @@
                 <EffectShape>Sphere</EffectShape>
                 <WorkOrder>Forward</WorkOrder>
                 <WorkOrigin>Centre</WorkOrigin>
-                <Offset x="0" y="0" z="-1.580273" />
+                <Offset x="0" y="0" z="-2.580273" />
                 <Radius>2.8</Radius>
-                <Speed>2</Speed>
-                <WorkRate>2</WorkRate>
+                <Speed>1</Speed>
+                <WorkRate>4</WorkRate>
                 <UpdateInterval>20</UpdateInterval>
                 <ActivePower>0.002</ActivePower>
                 <IdlePower>0.0001</IdlePower>
@@ -1460,7 +1460,7 @@
                 <PickUpFloatings>true</PickUpFloatings>
                 <DamageCharacters>true</DamageCharacters>
                 <GrindToWaste>false</GrindToWaste>
-                <CacheBlocks>true</CacheBlocks>
+                <CacheBlocks>false</CacheBlocks>
                 <Event Trigger="Firing">
                     <Animation>
                         <Subpart>grinder1</Subpart>
@@ -1555,10 +1555,10 @@
                 <EffectShape>Sphere</EffectShape>
                 <WorkOrder>Forward</WorkOrder>
                 <WorkOrigin>Centre</WorkOrigin>
-                <Offset x="0" y="0" z="-1.080327" />
+                <Offset x="0" y="0" z="-2.080327" />
                 <Radius>2.6</Radius>
-                <Speed>2</Speed>
-                <WorkRate>2</WorkRate>
+                <Speed>1</Speed>
+                <WorkRate>4</WorkRate>
                 <UpdateInterval>20</UpdateInterval>
                 <ActivePower>0.002</ActivePower>
                 <IdlePower>0.0001</IdlePower>
@@ -1566,7 +1566,7 @@
                 <PickUpFloatings>true</PickUpFloatings>
                 <DamageCharacters>true</DamageCharacters>
                 <GrindToWaste>false</GrindToWaste>
-                <CacheBlocks>true</CacheBlocks>
+                <CacheBlocks>false</CacheBlocks>
                 <Event Trigger="Firing">
                     <Animation>
                         <Subpart>grinder1</Subpart>
