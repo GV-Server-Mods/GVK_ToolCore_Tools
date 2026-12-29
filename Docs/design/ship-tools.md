@@ -4,11 +4,12 @@ covers:
   - Content/Data/CubeBlocks_GVK_Tools.sbc
   - Content/Data/ModAdjuster/CubeBlocks_VanillaTools_ModAdjuster.xml
   - Content/Data/ToolCoreFiles.txt
+checked: 2026-12-29
 ---
 
 # Ship welders, grinders and drills
 
-Why the `GVK_*` ship tools exist beside the vanilla ones, and why their ToolCore numbers are what they are. The numbers themselves live in `CubeBlocks_GVK_Tools.sbc`; this page keeps the reasons, so a later change doesn't undo a choice by accident. Written from the 2026-08-25 to 2026-08-28 design sessions, checked against the SBC on 2026-12-05.
+Why the `GVK_*` ship tools exist beside the vanilla ones, and why their ToolCore numbers are what they are. The numbers themselves live in `CubeBlocks_GVK_Tools.sbc`; this page keeps the reasons, so a later change doesn't undo a choice by accident. Written from the 2026-08-25 to 2026-08-28 design sessions.
 
 ## 1. Why new subtypes beside the vanilla tools (the blueprint rule)
 
@@ -27,7 +28,7 @@ Rejected: overriding the vanilla subtypes as `ConveyorSorter` (breaks every save
 | Knob | What it does | GVK use |
 | --- | --- | --- |
 | `UpdateInterval` | Ticks between passes. Also paces how fast a turret refreshes its target list. | Welders and grinders 20 (3 passes a second). Drills 60, which keeps voxel queries off the physics thread. |
-| `Speed` | Work done per pass. This is the balance knob. | Welders and grinders 2, so 3 passes x 2 = 6 units a second, the same progress as the vanilla tool with half the passes. |
+| `Speed` | Work done per pass. This is the balance knob. | Welders and grinders 2, so 3 passes x 2 = 6 units a second on each block, what a vanilla tool does to a single block with twice the passes. Vanilla splits that between the blocks it works (down to a quarter each); ToolCore gives it in full to each of the `WorkRate` blocks. |
 | `WorkRate` | Blocks worked in the same pass. | Welders 4, grinders 2 (so a small-grid grinder is not stuck on one block at a time). The salvage turret 1. |
 | `CacheBlocks` | Keeps the target blocks in memory instead of searching the spatial tree each pass. | On for every welder, grinder and the turret. |
 | `DamageCharacters` | Whether the tool also raycasts people. | Off for welders and the turret, which skips the character hitbox query on every pass. Check the SBC for the grinders and drills. |
@@ -38,13 +39,13 @@ Rejected: overriding the vanilla subtypes as `ConveyorSorter` (breaks every save
 
 - It runs on the `Utility` resource sink group (the owner's choice 2026-08-28, after it seemed to work unpowered); the ship welders, grinders and drills use `Defense`.
 - `IdlePower` must stay above 0. ToolCore treats a block whose required power is 0 as powered, even on a dead grid, so a 0 idle draw lets the turret run with no power.
-- The weld beam is the cyan one and the grind beam orange-red, with the emitter particles removed and only the centre beam and the hit effect left (2026-08-28).
-- Speed on non-friendly grids is a per-mode multiplier (`NonFriendlyMult`, added when ToolCore gained ownership-relation speeds, 2026-08-25). The owner asked for 50% on enemy blocks; the SBC now has 1 in weld mode and 0.25 in grind mode, so grinding an enemy wreck is slower than welding. Check the SBC before quoting a figure.
+- The weld beam is the cyan one and the grind beam orange-red. Each mode plays its own effect at the emitter, the beam and a hit effect.
+- `NonFriendlyMult` is the share of grind speed ToolCore takes off on hostile and neutral grids (added 2026-08-25). Grind mode has 0.25, so it grinds them at 0.75x; the owner asked for 50% on enemy blocks. Weld mode's 1 does nothing, because ToolCore applies the setting to grinding only. Check the SBC before quoting a figure.
 - The beam is a line, not a sphere, for the reasons in [salvage-beam-turret.md](salvage-beam-turret.md).
 
 ## 4. Settled balance
 
-- Reach is about double the vanilla tools': welders 4.0 m large and 2.3 m small, grinders 2.8 m and 2.6 m, drill cutouts 2.1 m large, 1.5 m small and a wider Advanced Ship Drill (the SBC has the current radius).
+- Welder and grinder reach is about double the vanilla tools': welders 4.0 m large and 2.3 m small, grinders 2.8 m and 2.6 m. Drill cutouts grow only a little, to 2.1 m large and 1.5 m small. The Advanced Ship Drill cuts wider than those but narrower than vanilla's Prototech drill (the SBC has the current radius).
 - The Advanced Ship Drill is the 3-UP drill class and needs Prototech machinery.
 - The old plan to disable the small-grid welder (radius 0.1, a rule from GVK_Settings) was not carried into the new tools; the small welder works at 2.3 m.
-- All the tool tweaks that used to sit in GVK_Settings now live here; GVK_Settings keeps only the ore detector ranges.
+- The tool tweaks from GVK_Settings are carried over here. GVK_Settings' `CubeBlocks_Tools.xml` still holds its own copy for the vanilla blocks beside the ore detector ranges, and still sets the vanilla small welder to 0.1 where this mod sets 1.3.
